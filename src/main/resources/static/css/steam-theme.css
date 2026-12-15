@@ -1,0 +1,225 @@
+:root {
+    --steam-darkest: #171a21;
+    --steam-bg: #1b2838;
+    --steam-card: #16202d;
+    --steam-card-hover: #1f2f42;
+    --steam-border: #2a475e;
+    --steam-blue: #66c0f4;
+    --steam-blue-bright: #1a9fff;
+    --steam-green-bg: #4c6b22;
+    --steam-green-text: #a4d007;
+    --steam-btn-buy: linear-gradient(90deg, #75b022 0%, #588a1b 100%);
+    --steam-btn-buy-hover: linear-gradient(90deg, #8ed629 0%, #6aa621 100%);
+}
+
+body {
+    background: radial-gradient(circle at 50% 0%, #22384e 0%, #1b2838 45%, #171a21 100%);
+    background-attachment: fixed;
+    color: #c7d5e0;
+    font-family: "Motiva Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+}
+
+
+.steam-header {
+    background-color: var(--steam-darkest);
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.65);
+    border-bottom: 1px solid rgba(102, 192, 244, 0.15);
+}
+
+.steam-logo {
+    color: #ffffff;
+    font-weight: 800;
+    letter-spacing: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.steam-logo-badge {
+    background: linear-gradient(135deg, #66c0f4 0%, #1a9fff 100%);
+    color: #171a21;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 900;
+}
+
+.steam-nav-link {
+    color: #b8b6b4 !important;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.8px;
+    padding: 8px 14px !important;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.steam-nav-link:hover, .steam-nav-link.active {
+    color: var(--steam-blue) !important;
+    border-bottom-color: var(--steam-blue);
+}
+
+
+.steam-wallet {
+    background: rgba(103, 193, 245, 0.12);
+    border: 1px solid rgba(103, 193, 245, 0.3);
+    border-radius: 4px;
+    padding: 4px 12px;
+    color: var(--steam-blue);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+
+.featured-hero {
+    background: linear-gradient(90deg, #0f1922 0%, #172736 60%, #1e374d 100%);
+    border: 1px solid var(--steam-border);
+    border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    position: relative;
+}
+
+.featured-banner-art {
+    min-height: 250px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+}
+
+.featured-banner-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(15, 25, 34, 0.95) 5%, rgba(15, 25, 34, 0.25) 65%, transparent 100%);
+}
+
+.featured-banner-art > * {
+    position: relative;
+    z-index: 2;
+}
+
+
+.art-action { background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 45%, #1e293b 100%); }
+.art-rpg    { background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 45%, #0f172a 100%); }
+.art-moba   { background: linear-gradient(135deg, #065f46 0%, #059669 45%, #0f172a 100%); }
+.art-sports { background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 45%, #0f172a 100%); }
+.art-puzzle { background: linear-gradient(135deg, #be185d 0%, #db2777 45%, #1e1b4b 100%); }
+.art-default{ background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 45%, #0f172a 100%); }
+
+
+.steam-card {
+    background-color: var(--steam-card);
+    border: 1px solid rgba(42, 71, 94, 0.7);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.steam-card:hover {
+    transform: translateY(-6px) scale(1.01);
+    border-color: var(--steam-blue);
+    background-color: var(--steam-card-hover);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6), 0 0 12px rgba(102, 192, 244, 0.25);
+}
+
+.game-capsule-header {
+    height: 135px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    cursor: pointer;
+}.game-capsule-header::before {
+     content: "";
+     position: absolute;
+     inset: 0;
+     background: linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(22,32,45,0.95) 100%);
+ }
+
+.game-capsule-header > * {
+    position: relative;
+    z-index: 2;
+}
+
+
+.steam-price-tag {
+    background-color: #000000;
+    padding: 3px;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.steam-price-value {
+    background-color: var(--steam-green-bg);
+    color: var(--steam-green-text);
+    font-weight: 700;
+    padding: 4px 10px;
+    font-size: 0.95rem;
+    border-radius: 2px;
+}
+
+.steam-price-free {
+    background-color: #2a475e;
+    color: #66c0f4;
+    font-weight: 700;
+    padding: 4px 10px;
+    font-size: 0.9rem;
+    border-radius: 2px;
+}
+
+.btn-steam-green {
+    background: var(--steam-btn-buy);
+    color: #d2efa9;
+    border: none;
+    font-weight: 600;
+    border-radius: 3px;
+    transition: all 0.15s ease;
+}
+
+.btn-steam-green:hover {
+    background: var(--steam-btn-buy-hover);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(142, 214, 41, 0.4);
+}
+
+.platform-pill {
+    background-color: rgba(42, 71, 94, 0.45);
+    color: #8f98a0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.platform-pill:hover {
+    color: #ffffff;
+    background-color: rgba(102, 192, 244, 0.2);
+}
+
+.platform-pill.active {
+    background-color: var(--steam-blue);
+    color: #171a21;
+}
+
+
+@keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-card {
+    animation: fadeSlideUp 0.35s ease forwards;
+}

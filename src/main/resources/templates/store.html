@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steam Lite — Магазин цифровой дистрибуции</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link th:href="@{/css/steam-theme.css}" rel="stylesheet">
+</head>
+<body>
+
+
+<nav class="navbar navbar-expand-lg navbar-dark steam-header sticky-top py-2">
+    <div class="container">
+        <a class="steam-logo fs-5" th:href="@{/store(userId=${currentUser.id})}">
+            <span>STEAM</span>
+            <span class="steam-logo-badge">LITE</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#steamNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="steamNav">
+            <ul class="navbar-nav me-auto ms-lg-4">
+                <li class="nav-item">
+                    <a class="nav-link steam-nav-link active" th:href="@{/store(userId=${currentUser.id})}">Магазин</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link steam-nav-link" th:href="@{/store/library(userId=${currentUser.id})}">
+                        Библиотека <span class="badge bg-info text-dark ms-1" th:text="${#lists.size(libraryGames)}">0</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link steam-nav-link text-warning" th:href="@{/admin}">Админ-панель</a>
+                </li>
+            </ul>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <form th:action="@{/store}" method="get" class="d-flex align-items-center gap-2">
+                    <select name="userId" class="form-select form-select-sm bg-dark text-light border-secondary"
+                            onchange="this.form.submit()" title="Переключить активного пользователя">
+                        <option th:each="u : ${users}" th:value="${u.id}" th:text="'👤 ' + ${u.username}"
+                                th:selected="${u.id == currentUser.id}"></option>
+                    </select>
+                </form>
+
+                <div class="steam-wallet" id="userWalletDisplay" th:data-balance="${currentUser.balance}">
+                    $<span th:text="${#numbers.formatDecimal(currentUser.balance, 1, 2)}">150.00</span>
+                </div>
+
+                <form th:action="@{/store/wallet/topup}" method="post" class="d-inline">
+                    <input type="hidden" name="userId" th:value="${currentUser.id}">
+                    <input type="hidden" name="amount" value="50">
+                    <button type="submit" class="btn btn-sm btn-outline-info fw-semibold" title="Пополнить баланс на $50">+$50</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+    <!-- Уведомления -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show border-0 shadow" role="alert">
+        <strong>Готово!</strong> <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show border-0 shadow" role="alert">
+        <strong>Ошибка:</strong> <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Слайдер «Популярное и рекомендуемое» (автопрокрутка + управление) -->
+    <div th:if="${!#lists.isEmpty(games)}" class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2"><span class="text-uppercase fw-bold small" style="color: #66c0f4; letter-spacing: 1.5px;">Популярное и рекомендуемое</span>
+<div class="btn-group btn-group-sm">
+    <button type="button" class="btn btn-outline-secondary text-light" id="heroPrev">‹</button>
+    <button type="button" class="btn btn-outline-secondary text-light" id="heroNext">›</button>
+</div>
+</div>
+
+<div id="featuredCarousel" class="carousel slide featured-hero" data-bs-ride="carousel" data-bs-interval="4500">
+    <div class="carousel-inner">
+        <div th:each="feat, stat : ${games}" th:if="${stat.index < 4}"
+             th:class="${stat.index == 0 ? 'carousel-item active' : 'carousel-item'}">
+            <div class="row g-0">
+                <div class="col-md-7 featured-banner-art"
+                     th:classappend="${feat.category == 'Action' ? ' art-action' : (feat.category == 'RPG' ? ' art-rpg' : (feat.category == 'MOBA' ? ' art-moba' : (feat.category == 'Sports' ? ' art-sports' : ' art-default')))}">
+                    <div class="mb-2">
+                        <span class="badge bg-info text-dark me-1" th:text="${feat.platform}">PC</span>
+                        <span class="badge bg-dark bg-opacity-75 border border-secondary" th:text="${feat.category}">Action</span>
+                    </div>
+                    <h2 class="display-6 fw-bold text-white mb-1" th:text="${feat.title}">CyberStrike 2077</h2>
+                    <p class="text-light opacity-75 mb-0">
+                        Издатель: <strong th:text="${feat.publisherName}">CD Projekt Red</strong> •
+                        Рейтинг сообщества: <span class="text-warning fw-bold">★ <span th:text="${feat.rating}">9.0</span>/10</span>
+                    </p>
+                </div>
+                <div class="col-md-5 p-4 d-flex flex-column justify-content-between" style="background-color: #0f1922;">
+                    <div>
+                        <div class="text-uppercase small text-info fw-semibold mb-2">Уже доступно в каталоге</div>
+                        <p class="small text-secondary mb-3">
+                            <span th:if="${feat.platform == 'PC'}">Системные требования: <b class="text-light" th:text="${feat.ramGb}">16</b> ГБ ОЗУ, <b class="text-light" th:text="${feat.storageGb}">70</b> ГБ на диске.</span>
+                            <span th:if="${feat.platform == 'CONSOLE'}">Платформа: <b class="text-light" th:text="${feat.consoleType}">PS5</b>. Носитель: <b class="text-light" th:text="${feat.isPhysicalDisc ? 'Физический диск' : 'Цифровая копия'}">Цифра</b>.</span>
+                            <span th:if="${feat.platform == 'MOBILE'}">Размер клиента: <b class="text-light" th:text="${feat.downloadSizeMb}">150</b> МБ. Внутриигровые покупки: <b class="text-light" th:text="${feat.hasIap ? 'Да' : 'Нет'}">Да</b>.</span>
+                        </p>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary">
+                        <div class="steam-price-tag">
+                            <span th:if="${feat.price == 0}" class="steam-price-free">Бесплатно</span>
+                            <span th:if="${feat.price > 0}" class="steam-price-value" th:text="'$' + ${#numbers.formatDecimal(feat.price, 1, 2)}">$59.99</span>
+                        </div>
+                        <a th:href="@{/store/game/{id}(id=${feat.id}, userId=${currentUser.id})}" class="btn btn-steam-green px-4 py-2">
+                            Открыть страницу →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+<div class="p-3 mb-4 rounded" style="background-color: rgba(23, 26, 33, 0.85); border: 1px solid #2a475e;">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-5">
+            <div class="d-flex flex-wrap gap-1" id="platformTabs">
+                <button type="button" class="platform-pill active" data-platform="ALL">Все игры</button>
+                <button type="button" class="platform-pill" data-platform="PC">🖥 PC</button>
+                <button type="button" class="platform-pill" data-platform="CONSOLE">🎮 Console</button>
+                <button type="button" class="platform-pill" data-platform="MOBILE">📱 Mobile</button>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <input type="text" id="liveSearchInput" th:value="${search}"
+                   class="form-control form-control-sm bg-dark text-white border-secondary"
+                   placeholder="🔍 Мгновенный поиск по названию, жанру или студии...">
+        </div>
+
+        <div class="col-lg-3">
+            <select id="sortSelect" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="rating-desc">Сортировка: По рейтингу ★</option>
+                <option value="price-asc">Цена: Сначала дешевле</option>
+                <option value="price-desc">Цена: Сначала дороже</option>
+                <option value="title-asc">По алфавиту (A–Z)</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="small text-secondary">Найдено игр в каталоге: <strong class="text-white" id="visibleCount" th:text="${#lists.size(games)}">0</strong></span>
+    <span class="small text-info">Нажмите на карточку для быстрого предпросмотра</span>
+</div>
+
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" id="gamesGrid">
+    <div class="col game-item animate-card" th:each="game : ${games}"
+         th:data-id="${game.id}"
+         th:data-title="${game.title}"
+         th:data-publisher="${game.publisherName}"
+         th:data-platform="${game.platform}"
+         th:data-category="${game.category}"
+         th:data-price="${game.price}"
+         th:data-rating="${game.rating}"
+         th:data-specs="${game.platform == 'PC' ? 'RAM: ' + game.ramGb + ' ГБ • Диск: ' + game.storageGb + ' ГБ' : (game.platform == 'CONSOLE' ? 'Консоль: ' + game.consoleType + ' • Носитель: ' + (game.isPhysicalDisc ? 'Диск' : 'Цифра') : 'Размер: ' + game.downloadSizeMb + ' МБ • Донат: ' + (game.hasIap ? 'Есть' : 'Нет'))}">
+
+        <div class="card h-100 steam-card text-light">
+
+            <div class="game-capsule-header"
+                 onclick="openQuickView(this.closest('.game-item'))"
+                 th:classappend="${game.category == 'Action' ? ' art-action' : (game.category == 'RPG' ? ' art-rpg' : (game.category == 'MOBA' ? ' art-moba' : (game.category == 'Sports' ? ' art-sports' : (game.category == 'Puzzle' ? ' art-puzzle' : ' art-default'))))}">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge bg-dark bg-opacity-75 text-info border border-info border-opacity-25" th:text="${game.platform}">PC</span>
+                    <span class="badge bg-warning text-dark fw-bold">★ <span th:text="${game.rating}">9.0</span></span>
+                </div>
+                <div>
+                    <span class="badge bg-secondary bg-opacity-75 mb-1" th:text="${game.category}">Action</span>
+                    <h5 class="card-title text-white fw-bold mb-0 text-truncate" th:text="${game.title}">CyberStrike 2077</h5>
+                </div>
+            </div><div class="card-body d-flex flex-column pt-2">
+    <div class="small text-info mb-2">
+        Студия: <span class="text-light" th:text="${game.publisherName}">CD Projekt Red</span>
+    </div>
+
+    <div class="small text-secondary mb-3">
+        <span th:if="${game.platform == 'PC'}">🖥 RAM: <b class="text-light" th:text="${game.ramGb}">16</b> ГБ | Диск: <b class="text-light" th:text="${game.storageGb}">70</b> ГБ</span>
+        <span th:if="${game.platform == 'CONSOLE'}">🎮 <b class="text-light" th:text="${game.consoleType}">PS5</b> | <b class="text-light" th:text="${game.isPhysicalDisc ? 'Диск' : 'Цифра'}">Диск</b></span>
+        <span th:if="${game.platform == 'MOBILE'}">📱 Размер: <b class="text-light" th:text="${game.downloadSizeMb}">150</b> МБ | IAP: <b class="text-light" th:text="${game.hasIap ? 'Есть' : 'Нет'}">Есть</b></span>
+    </div>
+
+    <div class="mt-auto d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-50">
+        <div class="steam-price-tag">
+            <span th:if="${game.price == 0}" class="steam-price-free">Бесплатно</span>
+            <span th:if="${game.price > 0}" class="steam-price-value" th:text="'$' + ${#numbers.formatDecimal(game.price, 1, 2)}">$59.99</span>
+        </div>
+
+        <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-info"
+                    onclick="openQuickView(this.closest('.game-item'))" title="Быстрый просмотр">
+                👁
+            </button>
+            <a th:href="@{/store/game/{id}(id=${game.id}, userId=${currentUser.id})}"
+               class="btn btn-sm btn-steam-green px-3">
+                В магазин
+            </a>
+        </div>
+    </div>
+</div>
+</div>
+</div>
+</div>
+
+<div id="emptyFilterAlert" class="text-center py-5 d-none">
+    <h4 class="text-secondary">По выбранным фильтрам игр не найдено</h4>
+    <button type="button" class="btn btn-outline-info btn-sm mt-2" onclick="resetFilters()">Сбросить фильтры</button>
+</div>
+</div>
+
+<div class="modal fade" id="quickViewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-light" style="background-color: #171a21; border: 1px solid #66c0f4;">
+            <div class="modal-header border-secondary">
+                <div>
+                    <span class="badge bg-info text-dark me-1" id="qvPlatform">PC</span>
+                    <span class="badge bg-secondary" id="qvCategory">Action</span>
+                    <h5 class="modal-title text-white fw-bold mt-1" id="qvTitle">Название игры</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Издатель: <strong class="text-info" id="qvPublisher">Studio</strong></p>
+                <p class="mb-2">Рейтинг игроков: <span class="badge bg-warning text-dark" id="qvRating">★ 9.0</span></p>
+                <div class="p-2 rounded bg-dark border border-secondary small mb-3" id="qvSpecs">Характеристики</div>
+
+                <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background-color: #1b2838;">
+                    <span>Ваш текущий баланс:</span><strong class="text-info" id="qvCurrentBalance">$150.00</strong>
+</div>
+<div class="d-flex justify-content-between align-items-center p-2 rounded mt-1" style="background-color: #1b2838;">
+    <span>Баланс после покупки:</span>
+    <strong id="qvAfterBalance">$90.01</strong>
+</div>
+</div>
+<div class="modal-footer border-secondary justify-content-between">
+    <a id="qvDetailsLink" href="#" class="btn btn-outline-light btn-sm">Отзывы и полная страница</a>
+    <form id="qvBuyForm" method="post" class="m-0">
+        <input type="hidden" name="userId" th:value="${currentUser.id}">
+        <button type="submit" class="btn btn-steam-green px-4" id="qvBuyBtn">Купить сейчас</button>
+    </form>
+</div>
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    const currentUserId = /*[[${currentUser.id}]]*/ 1;
+    const currentBalance = parseFloat(document.getElementById('userWalletDisplay').dataset.balance || '0');
+
+
+    const carouselEl = document.getElementById('featuredCarousel');
+    if (carouselEl) {
+        const carousel = new bootstrap.Carousel(carouselEl);
+        document.getElementById('heroPrev')?.addEventListener('click', () => carousel.prev());
+        document.getElementById('heroNext')?.addEventListener('click', () => carousel.next());
+    }
+
+    // Живая фильтрация и сортировка карточек
+    let activePlatform = 'ALL';
+    const searchInput = document.getElementById('liveSearchInput');
+    const sortSelect = document.getElementById('sortSelect');
+    const grid = document.getElementById('gamesGrid');
+    const items = Array.from(document.querySelectorAll('.game-item'));
+
+    document.querySelectorAll('.platform-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.platform-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            activePlatform = btn.dataset.platform;
+            applyFiltersAndSort();
+        });
+    });
+
+    searchInput.addEventListener('input', applyFiltersAndSort);
+    sortSelect.addEventListener('change', applyFiltersAndSort);
+
+    function applyFiltersAndSort() {
+        const query = searchInput.value.trim().toLowerCase();
+        const sortBy = sortSelect.value;
+
+        items.sort((a, b) => {
+            if (sortBy === 'price-asc') return parseFloat(a.dataset.price) - parseFloat(b.dataset.price);
+            if (sortBy === 'price-desc') return parseFloat(b.dataset.price) - parseFloat(a.dataset.price);
+            if (sortBy === 'title-asc') return a.dataset.title.localeCompare(b.dataset.title);
+            return parseFloat(b.dataset.rating) - parseFloat(a.dataset.rating);
+        });
+
+        let visible = 0;
+        items.forEach(item => {
+            grid.appendChild(item);
+            const matchesPlatform = (activePlatform === 'ALL' || item.dataset.platform === activePlatform);
+            const text = (item.dataset.title + ' ' + item.dataset.category + ' ' + item.dataset.publisher).toLowerCase();
+            const matchesQuery = !query || text.includes(query);
+
+            if (matchesPlatform && matchesQuery) {
+                item.classList.remove('d-none');
+                visible++;
+            } else {
+                item.classList.add('d-none');
+            }
+        });
+
+        document.getElementById('visibleCount').textContent = visible;
+        document.getElementById('emptyFilterAlert').classList.toggle('d-none', visible > 0);
+    }
+
+    function resetFilters() {
+        searchInput.value = '';
+        activePlatform = 'ALL';
+        document.querySelectorAll('.platform-pill').forEach(b => b.classList.toggle('active', b.dataset.platform === 'ALL'));
+        applyFiltersAndSort();
+    }// Модальное окно Quick View
+    const qvModal = new bootstrap.Modal(document.getElementById('quickViewModal'));
+    function openQuickView(cardEl) {
+        const id = cardEl.dataset.id;
+        const price = parseFloat(cardEl.dataset.price);
+        const after = currentBalance - price;
+
+        document.getElementById('qvPlatform').textContent = cardEl.dataset.platform;
+        document.getElementById('qvCategory').textContent = cardEl.dataset.category;
+        document.getElementById('qvTitle').textContent = cardEl.dataset.title;
+        document.getElementById('qvPublisher').textContent = cardEl.dataset.publisher;
+        document.getElementById('qvRating').textContent = '★ ' + cardEl.dataset.rating + ' / 10';
+        document.getElementById('qvSpecs').textContent = cardEl.dataset.specs;
+        document.getElementById('qvCurrentBalance').textContent = '$' + currentBalance.toFixed(2);
+
+        const afterEl = document.getElementById('qvAfterBalance');
+        afterEl.textContent = after >= 0 ? '$' + after.toFixed(2) : 'Недостаточно средств';
+        afterEl.className = after >= 0 ? 'text-success fw-bold' : 'text-danger fw-bold';
+
+        document.getElementById('qvDetailsLink').href = '/store/game/' + id + '?userId=' + currentUserId;
+        document.getElementById('qvBuyForm').action = '/store/buy/' + id;
+        document.getElementById('qvBuyBtn').textContent = price === 0 ? 'Добавить бесплатно' : 'Купить за $' + price.toFixed(2);
+
+        qvModal.show();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+
+GET http://localhost:8080/api/games
+
+###
+GET http://localhost:8080/api/games/1
+
+###
+POST http://localhost:8080/api/games
+Content-Type: application/json
+
+{
+  "platform": "PC",
+  "title": "Cyberpunk2077",
+  "price": 49.99,
+  "rating": 9.2,
+  "category": "RPG",
+  "status": "APPROVED",
+  "ramGb": 16,
+  "storageGb": 70.0
+}
+
+###
+PUT http://localhost:8080/api/games/4
+Content-Type: application/json
+
+{
+  "platform": "PC",
+  "title": "FreeMMO",
+  "price": 9.99,
+  "rating": 7.5,
+  "category": "RPG",
+  "status": "APPROVED",
+  "ramGb": 8,
+  "storageGb": 30.0
+}
+
+###
+DELETE http://localhost:8080/api/games/8
+
+###
+GET http://localhost:8080/api/games/999
+
+###
+POST http://localhost:8080/api/games
+Content-Type: application/json
+
+{
+  "platform": "PC",
+  "title": "InvalidGame",
+  "price": -20.0,
+  "rating": 8.0,
+  "category": "Action",
+  "status": "PENDING"
+}
