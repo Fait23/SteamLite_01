@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пополнение баланса — Steam Lite</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link th:href="@{/css/steam-theme.css}" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-dark steam-header">
+    <div class="container">
+        <a class="steam-logo" th:href="@{/store}"><span>STEAM</span><span class="steam-logo-badge">LITE</span></a>
+        <div class="d-flex align-items-center gap-2">
+            <a class="btn btn-sm btn-outline-info" th:href="@{/transactions}">История транзакций</a>
+            <span class="steam-wallet">Баланс: $<span th:text="${#numbers.formatDecimal(currentUser.balance, 1, 2)}">250.00</span></span>
+        </div>
+    </div>
+</nav>
+<main class="container py-5" style="max-width: 760px;">
+    <section class="steam-card p-4 p-md-5">
+        <a th:href="@{/store}" class="small text-decoration-none">← Назад в магазин</a>
+        <h1 class="h2 text-white mt-3">Пополнить баланс</h1>
+        <p class="text-secondary">Выберите сумму и способ пополнения. Оплата в этом проекте демонстрационная.</p>
+        <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+        <form th:action="@{/store/wallet/topup}" th:object="${walletForm}" method="post" novalidate>
+            <fieldset class="mb-4">
+                <legend class="h6 text-info">Сумма пополнения</legend>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button class="btn btn-outline-info amount-preset" type="button" data-amount="10">$10</button>
+                    <button class="btn btn-outline-info amount-preset" type="button" data-amount="25">$25</button>
+                    <button class="btn btn-outline-info amount-preset" type="button" data-amount="50">$50</button>
+                    <button class="btn btn-outline-info amount-preset" type="button" data-amount="100">$100</button>
+                </div>
+                <label for="amount" class="form-label">Или введите сумму от $1 до $500</label>
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input id="amount" type="number" th:field="*{amount}" class="form-control" min="1" max="500" step="0.01" required>
+                </div>
+                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}"></div>
+            </fieldset>
+
+            <fieldset class="mb-4">
+                <legend class="h6 text-info">Способ пополнения</legend>
+                <div class="form-check mb-2">
+                    <input class="form-check-input payment-choice" type="radio" th:field="*{paymentMethod}" value="CARD" id="methodCard">
+                    <label class="form-check-label" for="methodCard">Банковская карта (демо)</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input payment-choice" type="radio" th:field="*{paymentMethod}" value="PROMO" id="methodPromo">
+                    <label class="form-check-label" for="methodPromo">Промокод</label>
+                </div>
+                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('paymentMethod')}" th:errors="*{paymentMethod}"></div>
+            </fieldset>
+
+            <div id="cardFields" class="payment-panel mb-4">
+                <label for="cardLastFour" class="form-label">Последние 4 цифры карты для предпросмотра</label>
+                <input id="cardLastFour" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4"
+                       th:field="*{cardLastFour}" class="form-control" placeholder="4242">
+                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('cardLastFour')}" th:errors="*{cardLastFour}"></div>
+                <div class="card-preview mt-3" aria-live="polite">•••• •••• •••• <span id="cardPreviewDigits">••••</span></div>
+                <small class="text-secondary">Полный номер и CVV не запрашиваются и не сохраняются.</small>
+            </div>
+
+            <div id="promoFields" class="payment-panel mb-4 d-none">
+                <label for="promoCode" class="form-label">Промокод</label>
+                <input id="promoCode" type="text" th:field="*{promoCode}" class="form-control text-uppercase" placeholder="WELCOME20">
+                <div class="small text-secondary mt-2">WELCOME20 добавит бонус $20 и доступен один раз на аккаунт.</div>
+            </div>
+
+            <div class="alert alert-warning small">Демонстрационная операция: настоящая банковская карта не списывается. В историю пополнений записываются только сумма, метод и последние четыре цифры карты.</div>
+            <button type="submit" class="btn btn-steam-primary px-4">Подтвердить пополнение</button>
+        </form>
+    </section>
+    <section class="steam-card p-4 mt-4">
+        <h2 class="h5 text-white">История пополнений</h2>
+        <p th:if="${#lists.isEmpty(walletTransactions)}" class="text-secondary mb-0">Операций пока нет.</p>
+        <div th:unless="${#lists.isEmpty(walletTransactions)}" class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Способ</th><th>Сумма</th><th>Бонус</th></tr></thead>
+                <tbody>
+                <tr th:each="transaction : ${walletTransactions}">
+                    <td th:text="${#temporals.format(transaction.createdAt, 'yyyy-MM-dd HH:mm')}">2026-01-01 12:00</td>
+                    <td th:text="${transaction.paymentMethod == 'PROMO' ? transaction.promoCode : 'Карта •••• ' + transaction.cardLastFour}">Карта •••• 4242</td>
+                    <td>$<span th:text="${#numbers.formatDecimal(transaction.amount, 1, 2)}">10.00</span></td>
+                    <td>$<span th:text="${#numbers.formatDecimal(transaction.bonus, 1, 2)}">0.00</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script>
+    const amountInput = document.getElementById('amount');
+    document.querySelectorAll('.amount-preset').forEach(button => button.addEventListener('click', () => {
+        amountInput.value = button.dataset.amount;
+        amountInput.dispatchEvent(new Event('input'));
+    }));
+    const cardField = document.getElementById('cardLastFour');
+    const cardPreview = document.getElementById('cardPreviewDigits');
+    const cardFields = document.getElementById('cardFields');
+    const promoFields = document.getElementById('promoFields');
+    function updatePaymentFields() {
+        const cardSelected = document.getElementById('methodCard').checked;
+        cardFields.classList.toggle('d-none', !cardSelected);
+        promoFields.classList.toggle('d-none', cardSelected);
+        cardField.required = cardSelected;
+    }
+    cardField.addEventListener('input', () => {
+        cardField.value = cardField.value.replace(/\D/g, '').slice(0, 4);
+        cardPreview.textContent = cardField.value.padStart(4, '•');
+    });
+    document.querySelectorAll('.payment-choice').forEach(input => input.addEventListener('change', updatePaymentFields));
+    updatePaymentFields();
+</script>
+</body>
+</html>

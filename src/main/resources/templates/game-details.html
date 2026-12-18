@@ -2,95 +2,224 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title th:text="${game.title} + ' — Steam Lite'">Детали игры</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${game.title} + ' — Steam Lite'">Steam Lite — Игра</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background-color: #1b2838; color: #c7d5e0; }
-        .panel-dark { background-color: #16202d; border: 1px solid #2a475e; border-radius: 8px; }
-        .btn-steam-buy { background-color: #5c7e10; color: #d2efa9; border: none; }
-        .btn-steam-buy:hover { background-color: #75a014; color: #fff; }
-    </style>
     <link th:href="@{/css/steam-theme.css}" rel="stylesheet">
 </head>
 <body>
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <a th:href="@{/store(userId=${currentUser.id})}" class="btn btn-outline-info btn-sm">← Назад в магазин</a>
-        <div class="text-info">
-            Аккаунт: <b th:text="${currentUser.username}">daniar_dev</b> |
-            Баланс: <b class="text-white">$<span th:text="${#numbers.formatDecimal(currentUser.balance, 1, 2)}">150.00</span></b>
+
+<nav class="navbar navbar-expand-lg navbar-dark steam-header sticky-top py-2">
+    <div class="container">
+        <a class="steam-logo fs-5" th:href="@{/store}">
+            <span>STEAM</span>
+            <span class="steam-logo-badge">LITE</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#steamNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="steamNav">
+            <ul class="navbar-nav me-auto ms-lg-4">
+                <li class="nav-item"><a class="nav-link steam-nav-link" th:href="@{/store}">Магазин</a></li>
+                <li class="nav-item" th:if="${currentUser != null}">
+                    <a class="nav-link steam-nav-link" th:href="@{/store/library}">
+                        Библиотека <span class="badge bg-info text-dark ms-1" th:text="${#lists.size(libraryGames)}">0</span>
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${currentUser != null}">
+                    <a class="nav-link steam-nav-link" th:href="@{/store/library}">
+                        Желаемое <span class="badge bg-secondary ms-1" th:text="${#lists.size(wishlistGames)}">0</span>
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${isAdmin}"><a class="nav-link steam-nav-link" th:href="@{/admin}">АДМИН-ПАНЕЛЬ</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2">
+                <div class="steam-wallet" th:if="${currentUser != null}">$<span th:text="${#numbers.formatDecimal(currentUser.balance, 1, 2)}">250.00</span></div>
+                <a th:if="${currentUser != null}" th:href="@{/store/wallet}" class="btn btn-sm btn-outline-info">Пополнить баланс</a>
+                <a th:if="${currentUser == null}" th:href="@{/login}" class="btn btn-sm btn-outline-info">Войти</a>
+                <form th:if="${currentUser != null}" th:action="@{/logout}" method="post"><button class="btn btn-sm btn-outline-secondary" type="submit">Выйти</button></form>
+            </div>
         </div>
     </div>
+</nav>
 
-    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
-    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+<main class="container py-4">
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show border-0 shadow" role="alert">
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show border-0 shadow" role="alert">
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 
-    <div class="panel-dark p-4 mb-4">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <span class="badge bg-info text-dark mb-2" th:text="${game.platform}">PC</span>
-                <span class="badge bg-secondary mb-2" th:text="${game.category}">RPG</span>
-                <h1 class="display-6 text-white fw-bold" th:text="${game.title}">The Witcher 3</h1>
-                <p class="text-info mb-2">Издатель: <b th:text="${game.publisherName}">CD Projekt Red</b></p>
-                <p class="mb-0">Средний рейтинг игроков: <span class="badge bg-warning text-dark fs-6">★ <span th:text="${game.rating}">9.9</span> / 10</span></p>
-            </div>
+    <a class="text-info text-decoration-none small" th:href="@{/store}">← Вернуться в магазин</a>
 
-            <div class="col-md-4 text-md-end mt-3 mt-md-0">
-                <div class="p-3 rounded" style="background-color: #171a21;">
-                    <div class="fs-4 fw-bold text-white mb-2" th:text="${game.price == 0 ? 'Бесплатно' : '$' + #numbers.formatDecimal(game.price, 1, 2)}">$29.99</div>
+    <div class="row g-4 mt-1">
+        <section class="col-lg-8">
+            <div class="featured-hero">
+                <div class="hero-cover-wrap"
+                     th:with="coverUrl=${#strings.startsWith(#strings.toLowerCase(game.safeCoverUrl), 'http') ? game.safeCoverUrl : (#strings.startsWith(game.safeCoverUrl, '/') ? game.safeCoverUrl : '/' + game.safeCoverUrl)}">
+                    <img th:src="@{${coverUrl}}" th:alt="${game.title}"
+                         th:attr="onerror=|this.onerror=null;this.src='@{/images/screenshot-placeholder.svg}'|">
+                    <div class="hero-cover-overlay">
+                        <div class="mb-2">
+                            <span class="badge bg-info text-dark me-1" th:text="${game.platform}">PC</span>
+                            <span class="badge bg-dark bg-opacity-75 border border-secondary" th:text="${game.category}">RPG</span>
+                            <span class="badge bg-warning text-dark ms-1">★ <span th:text="${game.rating}">9.5</span></span>
+                        </div>
+                        <h1 class="h2 fw-bold text-white mb-0" th:text="${game.title}">Cyberpunk 2077</h1>
+                    </div>
+                </div>
+                <div class="p-4 details-description">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-info fw-semibold" th:text="${game.publisherName}">Publisher</span>
+                        <span class="badge bg-secondary" th:text="${game.releaseYear}">2024</span>
+                    </div>
+                    <p class="text-light opacity-75 mb-0" th:text="${game.description}">Описание игры</p>
 
-                    <div th:if="${isOwned}">
-                        <span class="badge bg-success fs-6 w-100 py-2 mb-2">✓ В вашей библиотеке</span>
-                        <a th:href="@{/store/library(userId=${currentUser.id})}" class="btn btn-outline-light btn-sm w-100">Перейти в библиотеку</a>
+                    <div th:if="${!#lists.isEmpty(screenshots)}" class="mt-4 pt-3 border-top border-secondary">
+                        <h2 class="h5 text-white mb-3">Скриншоты геймплея</h2>
+                        <div class="screenshot-gallery"
+                             th:with="firstScreenshot=${screenshots[0]}, firstScreenshotUrl=${#strings.startsWith(#strings.toLowerCase(firstScreenshot), 'http') ? firstScreenshot : (#strings.startsWith(firstScreenshot, '/') ? firstScreenshot : '/' + firstScreenshot)}">
+                            <img id="mainScreenshot" class="screenshot-preview" th:src="@{${firstScreenshotUrl}}"
+                                 th:alt="${game.title + ' — скриншот 1'}" loading="lazy"
+                                 th:attr="onerror=|this.onerror=null;this.src='@{/images/screenshot-placeholder.svg}'|">
+                            <div class="screenshot-gallery-thumbnails" role="group" aria-label="Выбрать скриншот">
+                                <button th:each="screenshot, iterStat : ${screenshots}" type="button"
+                                        class="screenshot-gallery-thumbnail"
+                                        th:classappend="${iterStat.index == 0 ? ' active' : ''}"
+                                        th:with="screenshotUrl=${#strings.startsWith(#strings.toLowerCase(screenshot), 'http') ? screenshot : (#strings.startsWith(screenshot, '/') ? screenshot : '/' + screenshot)}"
+                                        th:attr="data-image-url=@{${screenshotUrl}}, data-image-alt=|${game.title} — скриншот ${iterStat.index + 1}|"
+                                        th:aria-label="|Показать скриншот ${iterStat.index + 1}|">
+                                    <img th:src="@{${screenshotUrl}}" alt="" loading="lazy"
+                                         th:attr="onerror=|this.onerror=null;this.src='@{/images/screenshot-placeholder.svg}'|">
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <form th:unless="${isOwned}" th:action="@{/store/buy/{id}(id=${game.id})}" method="post">
-                        <input type="hidden" name="userId" th:value="${currentUser.id}">
-                        <button type="submit" class="btn btn-steam-buy w-100 py-2 fw-bold">
-                            Купить игру сейчас
-                        </button>
-                    </form>
+                    <hr class="border-secondary my-4">
+                    <h2 class="h5 text-white">Системные требования и параметры платформы</h2>
+                    <ul class="mb-0 text-light">
+                        <li th:if="${game.platform == 'PC'}">Оперативная память (RAM): <b th:text="${game.ramGb}">16</b> ГБ • Место на диске: <b th:text="${game.storageGb}">70</b> ГБ</li>
+                        <li th:if="${game.platform == 'CONSOLE'}">Целевая консоль: <b th:text="${game.consoleType}">PS5</b> • Физический носитель: <b th:text="${game.isPhysicalDisc ? 'Диск' : 'Цифровая версия'}">Цифровая версия</b></li>
+                        <li th:if="${game.platform == 'MOBILE'}">Размер загрузки: <b th:text="${game.downloadSizeMb}">150</b> МБ • Внутриигровые покупки: <b th:text="${game.hasIap ? 'Присутствуют' : 'Отсутствуют'}">Нет</b></li>
+                    </ul>
                 </div>
             </div>
-        </div>
 
-        <hr class="border-secondary my-4">
-        <h5 class="text-white">Технические характеристики платформы</h5>
-        <ul class="mb-0">
-            <li th:if="${game.platform == 'PC'}">Оперативная память (RAM): <b th:text="${game.ramGb}">16</b> ГБ, место на диске: <b th:text="${game.storageGb}">50</b> ГБ</li>
-            <li th:if="${game.platform == 'CONSOLE'}">Целевая консоль: <b th:text="${game.consoleType}">PS5</b>, физический диск: <b th:text="${game.isPhysicalDisc ? 'Да' : 'Нет'}">Нет</b></li>
-            <li th:if="${game.platform == 'MOBILE'}">Размер загрузки: <b th:text="${game.downloadSizeMb}">150</b> МБ, внутриигровые покупки: <b th:text="${game.hasIap ? 'Присутствуют' : 'Отсутствуют'}">Нет</b></li>
-        </ul>
+            <section class="steam-card p-4 mt-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h4 text-white mb-0">Обзоры пользователей (<span th:text="${reviewCount}">0</span>)</h2>
+                    <div class="review-average" th:if="${reviewCount > 0}" aria-label="Средняя оценка отзывов">
+                        <strong class="review-stars" th:text="|★ ${#numbers.formatDecimal(reviewAverage, 1, 1)} / 5|">★ 4.5 / 5</strong>
+                    </div>
+                </div>
+                <form th:if="${isAuthenticated}" th:action="@{/store/game/{id}/review(id=${game.id})}" th:object="${reviewForm}" method="post" class="review-form mb-4 p-3 rounded">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <div class="review-form-fields">
+                        <div class="review-rating-field">
+                            <label class="form-label small text-info" for="reviewScore">Оценка (1–5)</label>
+                            <input id="reviewScore" type="number" th:field="*{score}" min="1" max="5" class="form-control bg-dark text-white border-secondary" required>
+                        </div>
+                        <div class="review-comment-field">
+                            <label class="form-label small text-info" for="reviewComment">Ваш отзыв</label>
+                            <textarea id="reviewComment" th:field="*{comment}" maxlength="500" rows="3" class="form-control bg-dark text-white border-secondary" placeholder="Поделитесь впечатлениями об игре..." required></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-info fw-semibold review-form-submit mt-3">Опубликовать</button>
+                </form>
+                <div th:unless="${isAuthenticated}" class="review-login-prompt mb-4">
+                    <span>Войдите, чтобы оставить отзыв.</span>
+                    <a th:href="@{/login}" class="btn btn-sm btn-outline-info">Войти</a>
+                </div>
+                <div th:if="${#lists.isEmpty(reviews)}" class="text-secondary">Пока нет ни одного отзыва.</div>
+                <div th:each="rev : ${reviews}" class="p-3 mb-2 rounded review-card">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <strong class="text-info" th:text="${rev.username}">daniar_dev</strong>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="review-stars" th:attr="aria-label=|Оценка: ${rev.rating} из 5|" th:text="${rev.ratingStars}">★★★★★</span>
+                            <span class="text-secondary small" th:text="|${rev.rating} / 5|">5 / 5</span>
+                            <form th:if="${isAuthenticated and (isAdmin or viewerId == rev.userId)}"
+                                  th:action="@{/store/game/{gameId}/review/{reviewId}/delete(gameId=${game.id}, reviewId=${rev.id})}"
+                                  method="post" class="ms-2">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                            </form>
+                        </div>
+                    </div>
+                    <p class="mb-0 mt-2 text-light" th:text="${rev.comment}">Отличная игра!</p>
+                    <time class="d-block mt-2 text-secondary small" th:datetime="${rev.createdAt}"
+                          th:text="${#temporals.format(rev.createdAt, 'dd.MM.yyyy HH:mm')}">18.12.2026 18:57</time>
+                </div>
+            </section>
+        </section>
+
+        <aside class="col-lg-4">
+            <div class="steam-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="small text-info fw-semibold" th:text="${game.publisherName}">Publisher</span>
+                    <span class="badge bg-secondary" th:text="${game.platform}">PC</span>
+                </div>
+                <div th:if="${game.price == 0}" class="steam-free-price mb-3">Бесплатно</div>
+                <div th:if="${game.price > 0 and game.discountPercent > 0}" class="steam-discount-box mb-3">
+                    <div class="steam-discount-pct">-<span th:text="${game.discountPercent}">50</span>%</div>
+                    <div class="steam-discount-prices">
+                        <span class="steam-old-price">$<span th:text="${#numbers.formatDecimal(game.price, 1, 2)}">59.99</span></span>
+                        <span class="steam-new-price">$<span th:text="${#numbers.formatDecimal(game.finalPrice, 1, 2)}">29.99</span></span>
+                    </div>
+                </div>
+                <div th:if="${game.price > 0 and game.discountPercent == 0}" class="steam-regular-price mb-3">
+                    $<span th:text="${#numbers.formatDecimal(game.price, 1, 2)}">59.99</span>
+                </div>
+
+                <div th:if="${isOwned}" class="alert alert-info py-2 mb-3">✓ Игра в вашей библиотеке</div>
+                <div th:if="${isAuthenticated and !isOwned}" class="d-flex flex-wrap gap-2">
+                    <form th:action="@{/store/wishlist/toggle/{id}(id=${game.id})}" method="post">
+                        <button type="submit" class="btn btn-outline-info py-2"
+                                th:text="${isWishlisted ? '♥ В желаемом' : '♡ В желаемое'}">♡ В желаемое</button>
+                    </form>
+                    <form th:action="@{/store/buy/{id}(id=${game.id})}" method="post">
+                        <button id="buyNowButton" type="submit" class="btn btn-steam-green px-4 py-2"
+                                th:disabled="${currentUser.balance < game.finalPrice}">Купить сейчас</button>
+                    </form>
+                </div>
+                <a th:if="${!isAuthenticated}" th:href="@{/login}" class="btn btn-steam-green w-100">Войдите, чтобы купить</a>
+            </div>
+        </aside>
     </div>
 
-    <div class="panel-dark p-4">
-        <h4 class="text-white mb-3">Отзывы покупателей (<span th:text="${#lists.size(reviews)}">0</span>)</h4><form th:if="${isOwned}" th:action="@{/store/game/{id}/review(id=${game.id})}" method="post" class="mb-4 p-3 rounded" style="background-color: #171a21;">
-        <input type="hidden" name="userId" th:value="${currentUser.id}">
-        <div class="row g-2 align-items-end">
-            <div class="col-md-2">
-                <label class="form-label small text-info">Оценка (1–10)</label>
-                <input type="number" name="score" min="1" max="10" value="9" class="form-control bg-dark text-white border-secondary" required>
-            </div>
-            <div class="col-md-8">
-                <label class="form-label small text-info">Ваш комментарий</label>
-                <input type="text" name="comment" class="form-control bg-dark text-white border-secondary" placeholder="Поделитесь впечатлениями об игре..." required>
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-info w-100 fw-semibold">Опубликовать</button>
-            </div>
+    <section th:if="${!#lists.isEmpty(similarGames)}" class="mt-5" aria-labelledby="similarGamesHeading">
+        <h2 id="similarGamesHeading" class="h4 text-white mb-3">Похожие игры</h2>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+            <article class="col" th:each="similarGame : ${similarGames}"
+                     th:with="coverUrl=${#strings.startsWith(#strings.toLowerCase(similarGame.safeCoverUrl), 'http') ? similarGame.safeCoverUrl : (#strings.startsWith(similarGame.safeCoverUrl, '/') ? similarGame.safeCoverUrl : '/' + similarGame.safeCoverUrl)}">
+                <a class="similar-game-card steam-card h-100 text-decoration-none"
+                   th:href="@{/store/game/{id}(id=${similarGame.id})}">
+                    <img class="similar-game-cover" th:src="@{${coverUrl}}" th:alt="${similarGame.title}"
+                         loading="lazy" th:attr="onerror=|this.onerror=null;this.src='@{/images/screenshot-placeholder.svg}'|">
+                    <div class="p-3">
+                        <h3 class="h6 text-white mb-2" th:text="${similarGame.title}">Related game</h3>
+                        <span class="badge bg-dark border border-secondary" th:text="${similarGame.category}">RPG</span>
+                    </div>
+                </a>
+            </article>
         </div>
-    </form>
+    </section>
+</main>
 
-        <div th:if="${#lists.isEmpty(reviews)}" class="text-secondary">Пока нет ни одного отзыва.</div>
-
-        <div th:each="rev : ${reviews}" class="p-3 mb-2 rounded" style="background-color: #171a21; border-left: 4px solid #66c0f4;">
-            <div class="d-flex justify-content-between">
-                <strong class="text-info" th:text="${rev.username}">daniar_dev</strong>
-                <span class="badge bg-warning text-dark">Оценка: <span th:text="${rev.score}">10</span>/10</span>
-            </div>
-            <p class="mb-0 mt-2 text-light" th:text="${rev.comment}">Отличная игра!</p>
-        </div>
-    </div>
-</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.querySelectorAll('.screenshot-gallery-thumbnail').forEach((thumbnail) => {
+        thumbnail.addEventListener('click', () => {
+            const preview = document.getElementById('mainScreenshot');
+            preview.src = thumbnail.dataset.imageUrl;
+            preview.alt = thumbnail.dataset.imageAlt;
+            document.querySelectorAll('.screenshot-gallery-thumbnail').forEach((item) => item.classList.remove('active'));
+            thumbnail.classList.add('active');
+        });
+    });
+</script>
 </body>
 </html>

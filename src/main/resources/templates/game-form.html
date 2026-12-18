@@ -7,7 +7,7 @@
     <link th:href="@{/css/steam-theme.css}" rel="stylesheet">
 </head>
 <body>
-<div class="container py-4" style="max-width: 760px;">
+<div class="container py-4" style="max-width: 820px;">
     <div class="steam-card p-4">
         <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-3 mb-4">
             <h4 class="mb-0 text-white" th:text="${isEdit ? 'Редактировать игру' : 'Добавить новую игру в каталог'}">Форма игры</h4>
@@ -15,100 +15,126 @@
         </div>
 
         <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
-
         <form th:action="${isEdit} ? @{/admin/games/update/{id}(id=${game.id})} : @{/admin/games/save}"
               th:object="${game}" method="post">
+            <div th:if="${#fields.hasAnyErrors()}" class="alert alert-danger">Проверьте выделенные поля и исправьте ошибки.</div>
 
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label text-info small">Название игры *</label>
                     <input type="text" th:field="*{title}" class="form-control bg-dark text-white border-secondary" required>
+                    <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label text-info small">Издатель *</label>
                     <select th:field="*{publisherId}" class="form-select bg-dark text-white border-secondary" required>
                         <option th:each="p : ${publishers}" th:value="${p.id}" th:text="${p.name}"></option>
                     </select>
+                    <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('publisherId')}" th:errors="*{publisherId}"></div>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label text-info small">Платформа *</label>
                     <select th:field="*{platform}" id="platformSelect" class="form-select bg-dark text-white border-secondary" required onchange="togglePlatformFields()">
                         <option value="PC">PC</option>
                         <option value="CONSOLE">CONSOLE</option>
                         <option value="MOBILE">MOBILE</option>
                     </select>
+                    <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('platform')}" th:errors="*{platform}"></div>
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label text-info small">Жанр (Category)</label>
-                    <input type="text" th:field="*{category}" class="form-control bg-dark text-white border-secondary" placeholder="Action / RPG / MOBA">
+                <div class="col-md-3">
+                    <label class="form-label text-info small">Жанр</label>
+                    <input type="text" th:field="*{category}" class="form-control bg-dark text-white border-secondary" placeholder="RPG / Action">
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label text-info small">Статус модерации</label>
+                <div class="col-md-3">
+                    <label class="form-label text-info small">Год релиза</label>
+                    <input type="number" th:field="*{releaseYear}" class="form-control bg-dark text-white border-secondary" placeholder="2025">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label text-info small">Статус</label>
                     <select th:field="*{status}" class="form-select bg-dark text-white border-secondary">
                         <option value="APPROVED">APPROVED</option>
                         <option value="PENDING">PENDING</option>
                     </select>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="form-label text-info small">Цена ($) *</label>
+                <div class="col-md-4">
+                    <label class="form-label text-info small">Базовая цена ($) *</label>
                     <input type="number" step="0.01" min="0" th:field="*{price}" class="form-control bg-dark text-white border-secondary" required>
+                    <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('price')}" th:errors="*{price}"></div>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label text-info small">Рейтинг (0–10) *</label>
-                    <input type="number" step="0.1" min="0" max="10" th:field="*{rating}" class="form-control bg-dark text-white border-secondary" required>
-                </div>
+                <div class="col-md-4">
+                    <label class="form-label text-info small">Скидка (%)</label>
+                    <input type="number" min="0" max="95" th:field="*{discountPercent}" class="form-control bg-dark text-white border-secondary" value="0"></div>
+<div class="col-md-4">
+    <label class="form-label text-info small">Рейтинг (0–10) *</label>
+    <input type="number" step="0.1" min="0" max="10" th:field="*{rating}" class="form-control bg-dark text-white border-secondary" required>
+</div>
 
+<div class="col-12">
+    <label class="form-label text-info small">Описание игры</label>
+    <textarea th:field="*{description}" rows="2" class="form-control bg-dark text-white border-secondary" placeholder="Краткий сюжет и особенности..."></textarea>
+</div>
 
-                <div id="pcFields" class="row g-3 mt-1 p-3 rounded" style="background-color: #171a21; border: 1px solid #2a475e;">
-                    <div class="col-12 small text-info fw-bold">🖥 Параметры для PC</div><div class="col-md-6">
-                    <label class="form-label small">Оперативная память RAM (ГБ)</label>
-                    <input type="number" th:field="*{ramGb}" class="form-control bg-dark text-white border-secondary" placeholder="16">
-                </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Место на диске (ГБ)</label>
-                        <input type="number" step="0.1" th:field="*{storageGb}" class="form-control bg-dark text-white border-secondary" placeholder="50.0">
-                    </div>
-                </div>
+<div class="col-md-4">
+    <label class="form-label text-info small">URL обложки (Cover)</label>
+    <input type="url" th:field="*{coverUrl}" class="form-control bg-dark text-white border-secondary" placeholder="https://...">
+</div>
+<div class="col-md-4">
+    <label class="form-label text-info small">URL скриншота 1</label>
+    <input type="url" th:field="*{screenshot1}" class="form-control bg-dark text-white border-secondary" placeholder="https://...">
+</div>
+<div class="col-md-4">
+    <label class="form-label text-info small">URL скриншота 2</label>
+    <input type="url" th:field="*{screenshot2}" class="form-control bg-dark text-white border-secondary" placeholder="https://...">
+</div>
 
-
-                <div id="consoleFields" class="row g-3 mt-1 p-3 rounded d-none" style="background-color: #171a21; border: 1px solid #2a475e;">
-                    <div class="col-12 small text-info fw-bold">🎮 Параметры для Console</div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Модель консоли</label>
-                        <input type="text" th:field="*{consoleType}" class="form-control bg-dark text-white border-secondary" placeholder="PS5 / Xbox Series X">
-                    </div>
-                    <div class="col-md-6 d-flex align-items-end">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" th:field="*{isPhysicalDisc}" id="discCheck">
-                            <label class="form-check-label" for="discCheck">Выпускается на физическом диске</label>
-                        </div>
-                    </div>
-                </div>
-
-
-                <div id="mobileFields" class="row g-3 mt-1 p-3 rounded d-none" style="background-color: #171a21; border: 1px solid #2a475e;">
-                    <div class="col-12 small text-info fw-bold">📱 Параметры для Mobile</div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Размер загрузки (МБ)</label>
-                        <input type="number" step="0.1" th:field="*{downloadSizeMb}" class="form-control bg-dark text-white border-secondary" placeholder="250.0">
-                    </div>
-                    <div class="col-md-6 d-flex align-items-end">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" th:field="*{hasIap}" id="iapCheck">
-                            <label class="form-check-label" for="iapCheck">Есть внутриигровые покупки (IAP)</label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-4 d-flex gap-2">
-                <button type="submit" class="btn btn-steam-green px-4 py-2">Сохранить игру</button>
-                <a th:href="@{/admin}" class="btn btn-outline-secondary py-2">Отмена</a>
-            </div>
-        </form>
+<div id="pcFields" class="row g-3 mt-1 p-3 rounded form-subpanel">
+    <div class="col-12 small text-info fw-bold">🖥 Параметры для PC</div>
+    <div class="col-md-6">
+        <label class="form-label small">RAM (ГБ)</label>
+        <input type="number" th:field="*{ramGb}" class="form-control bg-dark text-white border-secondary" placeholder="16">
     </div>
+    <div class="col-md-6">
+        <label class="form-label small">Диск (ГБ)</label>
+        <input type="number" step="0.1" th:field="*{storageGb}" class="form-control bg-dark text-white border-secondary" placeholder="50.0">
+    </div>
+</div>
+
+<div id="consoleFields" class="row g-3 mt-1 p-3 rounded d-none form-subpanel">
+    <div class="col-12 small text-info fw-bold">🎮 Параметры для Console</div>
+    <div class="col-md-6">
+        <label class="form-label small">Модель консоли</label>
+        <input type="text" th:field="*{consoleType}" class="form-control bg-dark text-white border-secondary" placeholder="PS5 / Xbox Series X">
+    </div>
+    <div class="col-md-6 d-flex align-items-end">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" th:field="*{isPhysicalDisc}" id="discCheck">
+            <label class="form-check-label" for="discCheck">Физический диск</label>
+        </div>
+    </div>
+</div>
+
+<div id="mobileFields" class="row g-3 mt-1 p-3 rounded d-none form-subpanel">
+    <div class="col-12 small text-info fw-bold">📱 Параметры для Mobile</div>
+    <div class="col-md-6">
+        <label class="form-label small">Размер загрузки (МБ)</label>
+        <input type="number" step="0.1" th:field="*{downloadSizeMb}" class="form-control bg-dark text-white border-secondary" placeholder="250.0"></div>
+    <div class="col-md-6 d-flex align-items-end">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" th:field="*{hasIap}" id="iapCheck">
+            <label class="form-check-label" for="iapCheck">Внутриигровые покупки</label>
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-steam-green px-4 py-2">Сохранить игру</button>
+    <a th:href="@{/admin}" class="btn btn-outline-secondary py-2">Отмена</a>
+</div>
+</form>
+</div>
 </div>
 
 <script>

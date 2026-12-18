@@ -4,11 +4,14 @@ import com.example.demo.model.Game;
 import com.example.demo.model.Publisher;
 import com.example.demo.model.Review;
 import com.example.demo.model.User;
+import com.example.demo.model.WalletTransaction;
+import com.example.demo.model.TransactionHistoryEntry;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,11 +36,6 @@ public class JdbcStoreRepository implements StoreRepository {
                 publisher.getName(), publisher.getCountry(), publisher.getFoundedYear());
     }
 
-    @Override
-    public List<User> findAllUsers() {
-        return jdbcTemplate.query("SELECT * FROM users ORDER BY id",
-                new BeanPropertyRowMapper<>(User.class));
-    }
 
     @Override
     public Optional<User> findUserById(int id) {
@@ -51,8 +49,73 @@ public class JdbcStoreRepository implements StoreRepository {
     }
 
     @Override
-    public void updateUserBalance(int userId, double newBalance) {
-        jdbcTemplate.update("UPDATE users SET balance = ? WHERE id = ?", newBalance, userId);
+    public boolean debitUserBalance(int userId, BigDecimal amount) {
+        return jdbcTemplate.update("UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?",
+                amount, userId, amount) == 1;
+    }
+
+    @Override
+    public void creditWalletBalance(int userId, BigDecimal amount) {
+        jdbcTemplate.update("UPDATE users SET balance = balance + ? WHERE id = ?", amount, userId);
+    }
+
+    @Override
+    public boolean hasRedeemedPromo(int userId, String promoCode) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM wallet_transactions WHERE user_id = ? AND promo_code = ?",
+                Integer.class, userId, promoCode);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public void saveWalletTransaction(int userId, BigDecimal amount, BigDecimal bonus,
+                                      String paymentMethod, String cardLastFour, String promoCode) {
+        jdbcTemplate.update("""
+                        INSERT INTO wallet_transactions (user_id, amount, bonus, payment_method, card_last_four, promo_code)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                userId, amount, bonus, paymentMethod, cardLastFour, promoCode);
+    }
+
+    @Override
+    public List<WalletTransaction> findWalletTransactions(int userId) {
+        return jdbcTemplate.query("SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY created_at DESC",
+                new BeanPropertyRowMapper<>(WalletTransaction.class), userId);
+    }
+
+    @Override
+    public List<TransactionHistoryEntry> findTransactionHistory(int userId) {
+        String sql = """
+                SELECT created_at, type, description, amount
+                FROM (
+                    SELECT wt.created_at, 'TOP_UP' AS type,
+                           CASE WHEN wt.payment_method = 'PROMO'
+                                THEN 'Пополнение кошелька · промокод ' || wt.promo_code
+                                ELSE 'Пополнение кошелька · карта •••• ' || COALESCE(wt.card_last_four, '')
+                           END AS description,
+                           wt.amount + wt.bonus AS amount
+                    FROM wallet_transactions wt
+                    WHERE wt.user_id = ?
+                    UNION ALL
+                    SELECT pt.created_at, 'PURCHASE' AS type, pt.game_title AS description,
+                           -pt.amount AS amount
+                    FROM purchase_transactions pt
+                    WHERE pt.user_id = ?
+                    UNION ALL
+                    SELECT ul.purchased_at AS created_at, 'PURCHASE' AS type, g.title AS description,
+                           CAST(-ul.purchase_price AS DECIMAL(12, 2)) AS amount
+                    FROM user_library ul
+                    JOIN games g ON g.id = ul.game_id
+                    WHERE ul.user_id = ?
+                      AND NOT EXISTS (
+                          SELECT 1 FROM purchase_transactions pt
+                          WHERE pt.user_id = ul.user_id AND pt.game_id = ul.game_id
+                      )
+                ) history
+                ORDER BY created_at DESC, type ASC
+                """;
+        return jdbcTemplate.query(sql, new BeanPropertyRowMapper<>(TransactionHistoryEntry.class),
+                userId, userId, userId);
     }
 
     @Override
@@ -68,6 +131,15 @@ public class JdbcStoreRepository implements StoreRepository {
         jdbcTemplate.update(
                 "INSERT INTO user_library (user_id, game_id, purchase_price) VALUES (?, ?, ?)",
                 userId, gameId, purchasePrice);
+    }
+
+    @Override
+    public void recordGamePurchase(int userId, int gameId, String gameTitle, BigDecimal amount) {
+        jdbcTemplate.update("""
+                        INSERT INTO purchase_transactions (user_id, game_id, game_title, amount)
+                        VALUES (?, ?, ?, ?)
+                        """,
+                userId, gameId, gameTitle, amount);
     }
 
     @Override
@@ -91,14 +163,47 @@ public class JdbcStoreRepository implements StoreRepository {
         Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_library", Integer.class);
         return count != null ? count : 0;
     }
+    @Override
+    public boolean isInWishlist(int userId, int gameId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM wishlist WHERE user_id = ? AND game_id = ?",
+                Integer.class, userId, gameId);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public void toggleWishlist(int userId, int gameId) {
+        if (isInWishlist(userId, gameId)) {
+            jdbcTemplate.update("DELETE FROM wishlist WHERE user_id = ? AND game_id = ?", userId, gameId);
+        } else {
+            jdbcTemplate.update("INSERT INTO wishlist (user_id, game_id) VALUES (?, ?)", userId, gameId);
+        }
+    }
+
+    @Override
+    public List<Game> findWishlistGames(int userId) {
+        String sql = "SELECT g.*, p.name AS publisher_name " +
+                "FROM wishlist w " +
+                "JOIN games g ON w.game_id = g.id " +
+                "JOIN publishers p ON g.publisher_id = p.id " +
+                "WHERE w.user_id = ? ORDER BY w.added_at DESC";
+        return jdbcTemplate.query(sql, new BeanPropertyRowMapper<>(Game.class), userId);
+    }
+
+    @Override
+    public void removeFromWishlist(int userId, int gameId) {
+        jdbcTemplate.update("DELETE FROM wishlist WHERE user_id = ? AND game_id = ?", userId, gameId);
+    }
 
     @Override
     public List<Review> findReviewsByGameId(int gameId) {
         String sql = "SELECT r.*, u.username FROM reviews r " +
                 "JOIN users u ON r.user_id = u.id " +
-                "WHERE r.game_id = ? ORDER BY r.created_at DESC";
+                "WHERE r.game_id = ? ORDER BY r.created_at DESC, r.id DESC";
         return jdbcTemplate.query(sql, new BeanPropertyRowMapper<>(Review.class), gameId);
-    }@Override
+    }
+
+    @Override
     public void saveReview(Review review) {
         jdbcTemplate.update(
                 "INSERT INTO reviews (game_id, user_id, score, comment) VALUES (?, ?, ?, ?)",
@@ -106,9 +211,18 @@ public class JdbcStoreRepository implements StoreRepository {
     }
 
     @Override
+    public boolean deleteReview(int reviewId, int gameId, int userId, boolean admin) {
+        int deleted = admin
+                ? jdbcTemplate.update("DELETE FROM reviews WHERE id = ? AND game_id = ?", reviewId, gameId)
+                : jdbcTemplate.update("DELETE FROM reviews WHERE id = ? AND game_id = ? AND user_id = ?",
+                        reviewId, gameId, userId);
+        return deleted == 1;
+    }
+
+    @Override
     public Double calculateAverageScore(int gameId) {
         return jdbcTemplate.queryForObject(
-                "SELECT ROUND(AVG(CAST(score AS DOUBLE)), 1) FROM reviews WHERE game_id = ?",
+                "SELECT ROUND(AVG(score), 1) FROM reviews WHERE game_id = ?",
                 Double.class, gameId);
     }
 }

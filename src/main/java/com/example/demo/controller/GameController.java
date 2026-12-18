@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.Game;
 import com.example.demo.service.GameService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,13 +30,13 @@ public class GameController {
     }
 
     @PostMapping
-    public ResponseEntity<String> createGame(@RequestBody Game game) {
+    public ResponseEntity<String> createGame(@Valid @RequestBody Game game) {
         gameService.addGame(game);
         return ResponseEntity.status(HttpStatus.CREATED).body("Игра успешно добавлена");
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<String> updateGame(@PathVariable int id, @RequestBody Game game) {
+    public ResponseEntity<String> updateGame(@PathVariable int id, @Valid @RequestBody Game game) {
         gameService.updateGame(id, game);
         return ResponseEntity.ok("Игра обновлена");
     }

@@ -20,4 +20,5 @@ public class User extends BaseEntity {
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
 }

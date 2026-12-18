@@ -5,8 +5,10 @@ import com.example.demo.model.Game;
 import com.example.demo.model.Publisher;
 import com.example.demo.service.GameService;
 import com.example.demo.service.StoreService;
+import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -26,6 +28,11 @@ public class AdminWebController {
 
     @GetMapping
     public String showAdminDashboard(Model model) {
+        populateDashboard(model, new Publisher());
+        return "admin";
+    }
+
+    private void populateDashboard(Model model, Publisher newPublisher) {
         List<Game> allGames = gameService.getAllGames();
         long approvedCount = allGames.stream()
                 .filter(g -> "APPROVED".equalsIgnoreCase(g.getStatus()))
@@ -37,8 +44,7 @@ public class AdminWebController {
         model.addAttribute("approvedCount", approvedCount);
         model.addAttribute("totalRevenue", storeService.getTotalRevenue());
         model.addAttribute("totalSales", storeService.getTotalSalesCount());
-        model.addAttribute("newPublisher", new Publisher());
-        return "admin";
+        model.addAttribute("newPublisher", newPublisher);
     }
 
     @GetMapping("/games/new")
@@ -53,13 +59,19 @@ public class AdminWebController {
     }
 
     @PostMapping("/games/save")
-    public String saveGame(@ModelAttribute Game game, RedirectAttributes redirectAttributes) {
+    public String saveGame(@Valid @ModelAttribute("game") Game game, BindingResult bindingResult,
+                           Model model, RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            prepareForm(model, game, false);
+            return "game-form";
+        }
         try {
             gameService.addGame(game);
             redirectAttributes.addFlashAttribute("successMessage", "Игра «" + game.getTitle() + "» успешно добавлена в каталог!");
         } catch (BusinessRuleException e) {
-            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-            return "redirect:/admin/games/new";
+            model.addAttribute("errorMessage", e.getMessage());
+            prepareForm(model, game, false);
+            return "game-form";
         }
         return "redirect:/admin";
     }
@@ -73,13 +85,21 @@ public class AdminWebController {
     }
 
     @PostMapping("/games/update/{id}")
-    public String updateGame(@PathVariable int id, @ModelAttribute Game game, RedirectAttributes redirectAttributes) {
+    public String updateGame(@PathVariable int id, @Valid @ModelAttribute("game") Game game,
+                             BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            game.setId(id);
+            prepareForm(model, game, true);
+            return "game-form";
+        }
         try {
             gameService.updateGame(id, game);
             redirectAttributes.addFlashAttribute("successMessage", "Данные игры обновлены!");
         } catch (BusinessRuleException e) {
-            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-            return "redirect:/admin/games/edit/" + id;
+            model.addAttribute("errorMessage", e.getMessage());
+            game.setId(id);
+            prepareForm(model, game, true);
+            return "game-form";
         }
         return "redirect:/admin";
     }
@@ -97,7 +117,13 @@ public class AdminWebController {
         redirectAttributes.addFlashAttribute("successMessage", "Игра удалена из базы данных.");
         return "redirect:/admin";
     }@PostMapping("/publishers/save")
-    public String addPublisher(@ModelAttribute Publisher publisher, RedirectAttributes redirectAttributes) {
+    public String addPublisher(@Valid @ModelAttribute("newPublisher") Publisher publisher,
+                               BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            populateDashboard(model, publisher);
+            model.addAttribute("publisherValidationError", bindingResult.getFieldError().getDefaultMessage());
+            return "admin";
+        }
         try {
             storeService.addPublisher(publisher);
             redirectAttributes.addFlashAttribute("successMessage", "Издатель «" + publisher.getName() + "» зарегистрирован.");
@@ -105,5 +131,11 @@ public class AdminWebController {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
         return "redirect:/admin";
+    }
+
+    private void prepareForm(Model model, Game game, boolean isEdit) {
+        model.addAttribute("game", game);
+        model.addAttribute("publishers", storeService.getAllPublishers());
+        model.addAttribute("isEdit", isEdit);
     }
 }

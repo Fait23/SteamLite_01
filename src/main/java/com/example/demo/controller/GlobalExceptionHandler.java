@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -30,5 +31,12 @@ public class GlobalExceptionHandler {
         model.addAttribute("errorTitle", "Ошибка бизнес-логики");
         model.addAttribute("errorMessage", ex.getMessage());
         return "error-page";
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<String> handleInvalidRequest(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst().map(error -> error.getDefaultMessage()).orElse("Некорректные данные запроса");
+        return ResponseEntity.badRequest().body(message);
     }
 }

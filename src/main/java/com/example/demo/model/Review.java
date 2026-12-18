@@ -25,6 +25,14 @@ public class Review extends BaseEntity {
     public int getScore() { return score; }
     public void setScore(int score) { this.score = score; }
 
+    public double getRating() { return score / 2.0; }
+
+    public String getRatingStars() {
+        int fullStars = score / 2;
+        boolean halfStar = score % 2 != 0;
+        return "★".repeat(fullStars) + (halfStar ? "½" : "") + "☆".repeat(5 - fullStars - (halfStar ? 1 : 0));
+    }
+
     public String getComment() { return comment; }
     public void setComment(String comment) { this.comment = comment; }
 

@@ -21,8 +21,33 @@ public class GameService {
         return gameRepository.findAll();
     }
 
-    public List<Game> getStoreGames(String platform, String search) {
-        return gameRepository.findApprovedByFilter(platform, search);
+    public List<Game> getStoreGames(String platform, String search, String genre, boolean freeOnly,
+                                    boolean discountedOnly, String sort, int limit, int offset) {
+        return gameRepository.findApprovedByFilter(platform, search, genre, freeOnly, discountedOnly,
+                sort, limit, offset);
+    }
+
+    public int countStoreGames(String platform, String search, String genre, boolean freeOnly,
+                               boolean discountedOnly) {
+        return gameRepository.countApprovedByFilter(platform, search, genre, freeOnly, discountedOnly);
+    }
+
+    public List<String> getStoreGenres() {
+        return gameRepository.findApprovedGenres();
+    }
+
+    public List<Game> getTopDiscountedGames(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return gameRepository.findTopDiscountedApproved(limit);
+    }
+
+    public List<Game> getSimilarGames(String genre, int excludedGameId, int limit) {
+        if (genre == null || genre.isBlank() || limit <= 0) {
+            return List.of();
+        }
+        return gameRepository.findSimilarApprovedByGenre(genre.trim(), excludedGameId, limit);
     }
 
     public Game getGameById(int id) {

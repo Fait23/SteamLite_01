@@ -1,6 +1,6 @@
 # 🎮 Steam Lite — Digital Game Distribution Platform
 
-Full-stack web application inspired by the Steam Store, built with Java 21+ and Spring Boot 4.2.0. The platform simulates a digital game store featuring a customer storefront, user wallet and library management, a review system with automated rating recalculation, and an administrative dashboard.
+Full-stack web application inspired by the Steam Store, built with Java 25 and Spring Boot 4.2.0. The platform simulates a digital game store featuring a customer storefront, user wallet and library management, a review system with automated rating recalculation, and an administrative dashboard.
 
 ---
 
@@ -48,4 +48,21 @@ The database implements 1:N and N:M relationships with foreign keys, check const
    `bash
    git clone [https://github.com/Fait23/SteamLite_01.git](https://github.com/Fait23/SteamLite_01.git)
    cd SteamLite_01
+   
+
+## Run with Docker Compose
+
+Docker Compose starts the application and PostgreSQL 16 with a persistent named database volume. The default credentials are for local development only; set your own values in a local `.env` file before deployment. To create one from the example in PowerShell, run `Copy-Item .env.example .env` and edit `.env`.
+
+```powershell
+docker compose build
+docker compose up -d
+docker compose logs -f app
+docker compose down
+```
+
+Use `docker compose logs -f db` to follow PostgreSQL logs. Stopping with `docker compose down` keeps the `postgres_data` volume; `docker compose down -v` also deletes the database data. Local development and tests can continue to use `.\mvnw.cmd test`; tests use the isolated H2 configuration.
+Changing `DB_USERNAME` or `DB_PASSWORD` later does not update credentials already initialized in the persistent PostgreSQL volume.
+After startup, open the storefront at `http://localhost:8080`.
+Run `docker compose ps` to check the application and database service status.
    

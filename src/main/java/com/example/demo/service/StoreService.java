@@ -6,13 +6,18 @@ import com.example.demo.model.Game;
 import com.example.demo.model.Publisher;
 import com.example.demo.model.Review;
 import com.example.demo.model.User;
+import com.example.demo.model.WalletTopUpForm;
+import com.example.demo.model.WalletTransaction;
+import com.example.demo.model.TransactionHistoryEntry;
 import com.example.demo.repository.GameRepository;
 import com.example.demo.repository.StoreRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class StoreService {
@@ -43,24 +48,49 @@ public class StoreService {
         }
     }
 
-    public List<User> getAllUsers() {
-        return storeRepository.findAllUsers();
-    }
 
     public User getUserById(int userId) {
         return storeRepository.findUserById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Пользователь с ID " + userId + " не найден"));
     }
 
-    public void topUpBalance(int userId, double amount) {
-        if (amount <= 0 || amount > 1000) {
-            throw new BusinessRuleException("Сумма пополнения должна быть от $1 до $1000");
+    @Transactional
+    public void topUpWallet(int userId, WalletTopUpForm form) {
+        BigDecimal amount = form.getAmount();
+        if (amount == null || amount.compareTo(BigDecimal.ONE) < 0 || amount.compareTo(new BigDecimal("500.00")) > 0
+                || amount.stripTrailingZeros().scale() > 2) {
+            throw new BusinessRuleException("Сумма пополнения должна быть от $1 до $500");
         }
-        User user = getUserById(userId);
-        double updated = Math.round((user.getBalance() + amount) * 100.0) / 100.0;
-        storeRepository.updateUserBalance(userId, updated);
-    }
+        String method = form.getPaymentMethod();
+        BigDecimal bonus = BigDecimal.ZERO;
+        String cardLastFour = null;
+        String promoCode = null;
+        if ("CARD".equals(method)) {
+            if (form.getCardLastFour() == null || !form.getCardLastFour().matches("[0-9]{4}")) {
+                throw new BusinessRuleException("Для тестовой оплаты укажите последние 4 цифры карты");
+            }
+            cardLastFour = form.getCardLastFour();
+        } else if ("PROMO".equals(method)) {
+            promoCode = form.getPromoCode() == null ? "" : form.getPromoCode().trim().toUpperCase(Locale.ROOT);
+            if (!"WELCOME20".equals(promoCode)) {
+                throw new BusinessRuleException("Промокод не распознан");
+            }
+            if (storeRepository.hasRedeemedPromo(userId, promoCode)) {
+                throw new BusinessRuleException("Промокод WELCOME20 уже использован для этого аккаунта");
+            }
+            bonus = new BigDecimal("20.00");
+        } else {
+            throw new BusinessRuleException("Выберите доступный способ пополнения");
+        }
 
+        getUserById(userId);
+        storeRepository.creditWalletBalance(userId, amount.add(bonus));
+        try {
+            storeRepository.saveWalletTransaction(userId, amount, bonus, method, cardLastFour, promoCode);
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessRuleException("Промокод уже использован для этого аккаунта");
+        }
+    }
     @Transactional
     public void purchaseGame(int userId, int gameId) {
         User user = getUserById(userId);
@@ -73,15 +103,38 @@ public class StoreService {
         if (storeRepository.isGameOwned(userId, gameId)) {
             throw new BusinessRuleException("Игра «" + game.getTitle() + "» уже есть в вашей библиотеке");
         }
-        if (user.getBalance() < game.getPrice()) {
-            throw new BusinessRuleException("Недостаточно средств на балансе. Необходимо: $" + game.getPrice());
+        double finalPrice = game.getFinalPrice();
+        BigDecimal purchasePrice = BigDecimal.valueOf(finalPrice);
+        if (BigDecimal.valueOf(user.getBalance()).compareTo(purchasePrice) < 0) {
+            throw new BusinessRuleException("Недостаточно средств на балансе");
         }
 
-        double remainingBalance = Math.round((user.getBalance() - game.getPrice()) * 100.0) / 100.0;
-        storeRepository.updateUserBalance(userId, remainingBalance);
-        storeRepository.addToLibrary(userId, gameId, game.getPrice());
+        if (!storeRepository.debitUserBalance(userId, purchasePrice)) {
+            throw new BusinessRuleException("Недостаточно средств на балансе");
+        }
+        try {
+            storeRepository.addToLibrary(userId, gameId, finalPrice);
+            storeRepository.recordGamePurchase(userId, gameId, game.getTitle(), purchasePrice);
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessRuleException("Игра «" + game.getTitle() + "» уже есть в вашей библиотеке");
+        }
+        storeRepository.removeFromWishlist(userId, gameId);
     }
 
+    public boolean isInWishlist(int userId, int gameId) {
+        return storeRepository.isInWishlist(userId, gameId);
+    }
+
+    public void toggleWishlist(int userId, int gameId) {
+        if (storeRepository.isGameOwned(userId, gameId)) {
+            throw new BusinessRuleException("Эта игра уже куплена и находится в вашей библиотеке");
+        }
+        storeRepository.toggleWishlist(userId, gameId);
+    }
+
+    public List<Game> getUserWishlist(int userId) {
+        return storeRepository.findWishlistGames(userId);
+    }
     public boolean isGameOwned(int userId, int gameId) {
         return storeRepository.isGameOwned(userId, gameId);
     }
@@ -94,18 +147,32 @@ public class StoreService {
         return storeRepository.findReviewsByGameId(gameId);
     }
 
-    @Transactional
-    public void addReview(int userId, int gameId, int score, String comment) {if (score < 1 || score > 10) {
-        throw new BusinessRuleException("Оценка должна быть от 1 до 10");
+    public double getAverageReviewRating(int gameId) {
+        Double averageScore = storeRepository.calculateAverageScore(gameId);
+        return averageScore == null ? 0.0 : averageScore / 2.0;
     }
-        if (!storeRepository.isGameOwned(userId, gameId)) {
-            throw new BusinessRuleException("Оставлять отзывы могут только владельцы игры");
+
+    public List<WalletTransaction> getWalletTransactions(int userId) {
+        return storeRepository.findWalletTransactions(userId);
+    }
+
+    public List<TransactionHistoryEntry> getTransactionHistory(int userId) {
+        return storeRepository.findTransactionHistory(userId);
+    }
+
+    @Transactional
+    public void addReview(int userId, int gameId, int score, String comment) {
+        if (score < 1 || score > 5) {
+            throw new BusinessRuleException("Оценка должна быть от 1 до 5 звёзд");
+        }
+        if (comment == null || comment.isBlank() || comment.length() > 500) {
+            throw new BusinessRuleException("Отзыв должен содержать от 1 до 500 символов");
         }
 
         Review review = new Review();
         review.setUserId(userId);
         review.setGameId(gameId);
-        review.setScore(score);
+        review.setScore(score * 2);
         review.setComment(comment != null ? comment.trim() : "");
 
         try {
@@ -118,6 +185,16 @@ public class StoreService {
         if (avg != null) {
             gameRepository.updateRating(gameId, avg);
         }
+    }
+
+    @Transactional
+    public boolean deleteReview(int reviewId, int gameId, int userId, boolean admin) {
+        if (!storeRepository.deleteReview(reviewId, gameId, userId, admin)) {
+            return false;
+        }
+        Double averageScore = storeRepository.calculateAverageScore(gameId);
+        gameRepository.updateRating(gameId, averageScore == null ? 0.0 : averageScore);
+        return true;
     }
 
     public double getTotalRevenue() {
