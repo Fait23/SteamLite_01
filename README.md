@@ -51,30 +51,30 @@ Schema initialization is handled by src/main/resources/schema.sql and contains 9
   * Public GET /api/games and GET /api/games/{id}; admin-only POST, PUT, DELETE with centralized @ControllerAdvice error handling.
 
 ---
----
 
 ## Running with Docker Compose
 
 1. Create a local .env file from the example:
-  
+   ```powershell
    Copy-Item .env.example .env
+   ```
    
-2. Build and start PostgreSQL 16 + the application:
-  
+1. Build and start PostgreSQL 16 + the application:
+  ```powershell
    docker compose build
    docker compose up -d
-   
-3. Check status and logs:
-  
+   ```
+2. Check status and logs:
+   ```powershell
    docker compose ps
    docker compose logs -f app
-   
-4. Open the application at http://localhost:8080.
-5. Stop services:
-  
+   ```
+3. Open the application at http://localhost:8080.
+4. Stop services:
+   ```powershell
    docker compose down      # keeps postgres_data volume
    docker compose down -v   # deletes database volume
-   
+   ```
 > Note: Changing DB_USERNAME or DB_PASSWORD in .env after the first start does not update credentials inside an already initialized postgres_data volume.
 
 ---
@@ -82,11 +82,13 @@ Schema initialization is handled by src/main/resources/schema.sql and contains 9
 ## Running Locally with Maven
 
 If you have PostgreSQL 16 running locally on localhost:5432 with database steamlite_db:
-
+ ```powershell
 .\mvnw.cmd spring-boot:run
+```
 On Linux / macOS:
-
+ ```powershell
 ./mvnw spring-boot:run
+```
 ---
 
 ## Demo Accounts (Seeded on Startup)
