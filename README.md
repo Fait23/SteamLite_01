@@ -51,3 +51,62 @@ Schema initialization is handled by src/main/resources/schema.sql and contains 9
   * Public GET /api/games and GET /api/games/{id}; admin-only POST, PUT, DELETE with centralized @ControllerAdvice error handling.
 
 ---
+---
+
+## Running with Docker Compose
+
+1. Create a local .env file from the example:
+  
+   Copy-Item .env.example .env
+   
+2. Build and start PostgreSQL 16 + the application:
+  
+   docker compose build
+   docker compose up -d
+   
+3. Check status and logs:
+  
+   docker compose ps
+   docker compose logs -f app
+   
+4. Open the application at http://localhost:8080.
+5. Stop services:
+  
+   docker compose down      # keeps postgres_data volume
+   docker compose down -v   # deletes database volume
+   
+> Note: Changing DB_USERNAME or DB_PASSWORD in .env after the first start does not update credentials inside an already initialized postgres_data volume.
+
+---
+
+## Running Locally with Maven
+
+If you have PostgreSQL 16 running locally on localhost:5432 with database steamlite_db:
+
+.\mvnw.cmd spring-boot:run
+On Linux / macOS:
+
+./mvnw spring-boot:run
+---
+
+## Demo Accounts (Seeded on Startup)
+
+Passwords are encoded by SeedAccountInitializer when placeholder hashes are present:
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| USER | daniar@alatoo.edu.kg | User123! |
+| USER | alex@example.com | User123! |
+| ADMIN | admin@steamlite.com | Admin123! |
+
+---
+
+## Running Tests
+
+Tests use an isolated in-memory H2 database in PostgreSQL mode (src/test/resources/application.properties):
+
+.\mvnw.cmd test
+Key integration test suites:
+* AtomicPurchaseIntegrationTests — verifies concurrent purchases cannot overspend or duplicate library entries.
+* SecurityWalletIntegrationTests — verifies registration, RBAC, logout, CSRF purchase flow, promo code uniqueness, and wallet updates.
+* PostgresDatabaseInitializationTests — verifies idempotent schema and seed initialization in PostgreSQL mode.
