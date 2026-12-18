@@ -59,18 +59,18 @@ Schema initialization is handled by src/main/resources/schema.sql and contains 9
    Copy-Item .env.example .env
    ```
    
-1. Build and start PostgreSQL 16 + the application:
+2. Build and start PostgreSQL 16 + the application:
   ```powershell
    docker compose build
    docker compose up -d
    ```
-2. Check status and logs:
+3. Check status and logs:
    ```powershell
    docker compose ps
    docker compose logs -f app
    ```
-3. Open the application at http://localhost:8080.
-4. Stop services:
+4. Open the application at http://localhost:8080.
+5. Stop services:
    ```powershell
    docker compose down      # keeps postgres_data volume
    docker compose down -v   # deletes database volume
@@ -106,8 +106,9 @@ Passwords are encoded by SeedAccountInitializer when placeholder hashes are pres
 ## Running Tests
 
 Tests use an isolated in-memory H2 database in PostgreSQL mode (src/test/resources/application.properties):
-
+```powershell
 .\mvnw.cmd test
+```
 Key integration test suites:
 * AtomicPurchaseIntegrationTests — verifies concurrent purchases cannot overspend or duplicate library entries.
 * SecurityWalletIntegrationTests — verifies registration, RBAC, logout, CSRF purchase flow, promo code uniqueness, and wallet updates.
